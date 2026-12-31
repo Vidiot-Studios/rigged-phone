@@ -1,5 +1,5 @@
 // Shared by the door page and the worker. The site holds only sealed files; opened ones exist in the phone alone, in the cache that also makes the game play offline.
-const BUILD = '9e7906a96c01', SALT = '110b8fcee691d2fa8f3bf1921c423e46', ROUNDS = 600000, OPEN_FILES = ["icon-192.png","icon-512.png","icon-mask-512.png","apple-touch-icon.png","manifest.webmanifest"];
+const BUILD = 'fbafdf011054', SALT = '5c93c2dbaa0f0762116fd9081bbe1087', ROUNDS = 600000, OPEN_FILES = ["icon-192.png","icon-512.png","icon-mask-512.png","apple-touch-icon.png","manifest.webmanifest"];
 const NAME = `rigged-${BUILD}`, READY = 'ready';
 const bytes = (hex) => Uint8Array.from(hex.match(/../g), (x) => parseInt(x, 16));
 
@@ -11,8 +11,7 @@ async function shelf(mode, job) {
 const keptKey = () => shelf('readonly', (s) => s.get('key')).catch(() => undefined);
 const keepKey = (key) => shelf('readwrite', (s) => s.put(key, 'key')).catch(() => {});
 async function keyFrom(password) {
-  const plain = password.toLowerCase().replace(/[^a-z0-9]/g, ''); // a phone likes to add capitals and spaces
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(plain), 'PBKDF2', false, ['deriveKey']);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.trim()), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(SALT), iterations: ROUNDS }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
 }
 /** A sealed file is 12 bytes of nonce, then the text with its tag. Throws with the wrong key. */
