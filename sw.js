@@ -1,5 +1,5 @@
 // Shared by the door page and the worker. The site holds only sealed files; opened ones exist in the phone alone, in the cache that also makes the game play offline.
-const BUILD = 'fbafdf011054', SALT = '5c93c2dbaa0f0762116fd9081bbe1087', ROUNDS = 600000, OPEN_FILES = ["icon-192.png","icon-512.png","icon-mask-512.png","apple-touch-icon.png","manifest.webmanifest"];
+const BUILD = '012fb1d08d87', SALT = '5c93c2dbaa0f0762116fd9081bbe1087', ROUNDS = 600000, OPEN_FILES = ["icon-192.png","icon-512.png","icon-mask-512.png","apple-touch-icon.png","manifest.webmanifest"];
 const NAME = `rigged-${BUILD}`, READY = 'ready';
 const bytes = (hex) => Uint8Array.from(hex.match(/../g), (x) => parseInt(x, 16));
 
@@ -16,7 +16,15 @@ async function keyFrom(password) {
 }
 /** A sealed file is 12 bytes of nonce, then the text with its tag. Throws with the wrong key. */
 const unseal = (key, data) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12));
-async function get(url) { const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${r.status} ${url}`); return r; }
+/** The whole file. A phone network drops one now and then: it gets four more chances. What the site says it does not have, it does not have. */
+async function get(url) {
+  for (let i = 0; ; i++) {
+    let status = 0;
+    try { const r = await fetch(url, { cache: 'no-cache' }); status = r.status; if (r.ok) { const data = await r.arrayBuffer(); return new Response(data, { headers: { 'content-type': r.headers.get('content-type') ?? '' } }); } } catch (e) { if (i >= 4) throw e; }
+    if (status === 404 || (status && i >= 4)) throw new Error(`${status}`);
+    await new Promise((r) => { setTimeout(r, 500 * 2 ** i); });
+  }
+}
 /** What is inside: { path, type, name } of every sealed file. null if the key does not fit. */
 async function contents(key, base) {
   const data = await (await get(new URL(`d/${BUILD}`, base))).arrayBuffer();
@@ -49,6 +57,7 @@ self.addEventListener('install', (event) => {
     if (list) await fill(key, list, HOME); // a phone that knows the password gets the update by itself
   })());
 });
+self.addEventListener('message', (event) => { if (event.data === 'go') event.waitUntil(self.skipWaiting()); if (event.data === 'build') event.ports[0].postMessage(BUILD); }); // from the door: no game is open that this could disturb
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     if (await isReady(HOME)) for (const n of await caches.keys()) if (n.startsWith('rigged-') && n !== NAME) await caches.delete(n);
